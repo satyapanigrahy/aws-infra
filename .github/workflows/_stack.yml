@@ -1,0 +1,123 @@
+# Reusable: plan one stack, and (for apply or destroy) apply that exact plan after
+# the "sandbox" environment is approved. Do not run this file directly.
+name: stack (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      stack:
+        description: Folder name under stacks/
+        type: string
+        required: true
+      action:
+        description: plan, apply or destroy
+        type: string
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    env:
+      STACK: ${{ inputs.stack }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check inputs
+        run: |
+          [[ "$STACK" =~ ^[a-z0-9-]+$ ]] || { echo "bad stack name"; exit 1; }
+          [ -d "stacks/$STACK" ] || { echo "no such stack: $STACK"; exit 1; }
+          case "$ACTION" in plan|apply|destroy) ;; *) echo "bad action"; exit 1;; esac
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+
+      - name: Init
+        working-directory: stacks/${{ inputs.stack }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=stacks/${STACK}/terraform.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}"
+
+      - name: Format and validate
+        working-directory: stacks/${{ inputs.stack }}
+        run: |
+          terraform fmt -check -recursive
+          terraform validate
+
+      - name: Plan
+        working-directory: stacks/${{ inputs.stack }}
+        run: |
+          flag=""
+          [ "$ACTION" = "destroy" ] && flag="-destroy"
+          terraform plan -input=false -no-color $flag -out=tfplan
+          {
+            echo "## $ACTION: $STACK"
+            echo '```'
+            terraform show -no-color tfplan | head -c 60000
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the plan for the apply job
+        if: inputs.action != 'plan'
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-${{ inputs.stack }}
+          path: |
+            stacks/${{ inputs.stack }}/tfplan
+            stacks/${{ inputs.stack }}/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 1
+
+  apply:
+    if: inputs.action != 'plan'
+    needs: plan
+    runs-on: ubuntu-latest
+    # Needs your approval (required reviewer on this environment) before it starts.
+    environment: sandbox
+    concurrency:
+      group: tf-${{ inputs.stack }}
+      cancel-in-progress: false
+    env:
+      STACK: ${{ inputs.stack }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan-${{ inputs.stack }}
+          path: stacks/${{ inputs.stack }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+
+      - name: Init
+        working-directory: stacks/${{ inputs.stack }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=stacks/${STACK}/terraform.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}"
+
+      - name: Apply the plan you approved
+        working-directory: stacks/${{ inputs.stack }}
+        run: terraform apply -input=false -no-color tfplan

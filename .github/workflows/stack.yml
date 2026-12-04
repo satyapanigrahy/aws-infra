@@ -1,0 +1,47 @@
+# Run one stack: plan it, apply it, or destroy it.
+name: stack
+
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: Which stack
+        type: choice
+        options: [network]
+        required: true
+      action:
+        description: What to do
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+        required: true
+      confirm:
+        description: "For destroy only: type the stack name again"
+        type: string
+        required: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    env:
+      STACK: ${{ inputs.stack }}
+      ACTION: ${{ inputs.action }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Destroy needs the stack name typed
+        run: |
+          if [ "$ACTION" = "destroy" ] && [ "$CONFIRM" != "$STACK" ]; then
+            echo "To destroy '$STACK', type its name in the confirm box."
+            exit 1
+          fi
+
+  run:
+    needs: guard
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: ${{ inputs.stack }}
+      action: ${{ inputs.action }}
