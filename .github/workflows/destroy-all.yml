@@ -1,0 +1,60 @@
+# Take the whole sandbox down so nothing bills. The foundation (state bucket,
+# sign-in roles, image repositories, budget alerts) stays, because it costs
+# pennies and "create all" needs it. Stacks are destroyed in reverse order of
+# creation; later stacks are added here ABOVE the ones they depend on.
+name: destroy all
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type destroy-all to confirm"
+        type: string
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    env:
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Check the confirmation
+        run: |
+          [ "$CONFIRM" = "destroy-all" ] || { echo "Type destroy-all to confirm."; exit 1; }
+
+  network:
+    needs: guard
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: network
+      action: destroy
+
+  leftover-check:
+    needs: [network]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Nothing from the stacks should still exist
+        run: |
+          for attempt in 1 2 3; do
+            left=$(aws resourcegroupstaggingapi get-resources \
+              --tag-filters Key=project,Values=aws-infra Key=layer,Values=stack \
+              --query 'ResourceTagMappingList[].ResourceARN' --output text)
+            if [ -z "$left" ]; then
+              echo "Clean: no stack resources are left. Only the foundation remains."
+              exit 0
+            fi
+            echo "Attempt $attempt: still listed, waiting 30 seconds..."
+            sleep 30
+          done
+          echo "These stack resources still exist and may be billing you:"
+          echo "$left" | tr '\t' '\n'
+          exit 1
