@@ -30,8 +30,15 @@ jobs:
         run: |
           [ "$CONFIRM" = "destroy-all" ] || { echo "Type destroy-all to confirm."; exit 1; }
 
-  network:
+  ecs:
     needs: guard
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: ecs
+      action: destroy
+
+  network:
+    needs: ecs
     uses: ./.github/workflows/_stack.yml
     with:
       stack: network
