@@ -65,7 +65,11 @@ jobs:
         run: |
           flag=""
           [ "$ACTION" = "destroy" ] && flag="-destroy"
-          terraform plan -input=false -no-color $flag -out=tfplan
+          # A plan that is only shown (never applied) takes no lock, so a pull
+          # request check can never block a real run. Plans that will be applied
+          # wait up to 2 minutes if something else holds the lock.
+          if [ "$ACTION" = "plan" ]; then lock="-lock=false"; else lock="-lock-timeout=2m"; fi
+          terraform plan -input=false -no-color $lock $flag -out=tfplan
           {
             echo "## $ACTION: $STACK"
             echo '```'
@@ -123,4 +127,4 @@ jobs:
 
       - name: Apply the plan you approved
         working-directory: stacks/${{ inputs.stack }}
-        run: terraform apply -input=false -no-color tfplan
+        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
