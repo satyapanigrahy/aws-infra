@@ -1,6 +1,7 @@
 # Take the whole sandbox down so nothing bills. The foundation (state bucket,
 # sign-in roles, image repositories, budget alerts) stays, because it costs
-# pennies and "create all" needs it. Stacks are destroyed in reverse order of
+# pennies and "create all" needs it. The images inside the image repositories
+# are deleted, so the next creation starts clean (the repositories stay). Stacks are destroyed in reverse order of
 # creation; later stacks are added here ABOVE the ones they depend on.
 name: destroy all
 
@@ -36,8 +37,30 @@ jobs:
       stack: network
       action: destroy
 
-  leftover-check:
+  clear-images:
     needs: [network]
+    runs-on: ubuntu-latest
+    environment: sandbox
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/aws-infra-apply
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Delete every image in the employee-service repository
+        run: |
+          repo=employee-service
+          ids=$(aws ecr list-images --repository-name "$repo" \
+            --query 'imageIds[*]' --output json 2>/dev/null || echo '[]')
+          if [ "$ids" = "[]" ]; then
+            echo "No images to delete."
+            exit 0
+          fi
+          aws ecr batch-delete-image --repository-name "$repo" --image-ids "$ids" >/dev/null
+          echo "Deleted all images in $repo."
+
+  leftover-check:
+    needs: [network, clear-images]
     runs-on: ubuntu-latest
     steps:
       - uses: aws-actions/configure-aws-credentials@v4
