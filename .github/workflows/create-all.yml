@@ -16,3 +16,10 @@ jobs:
     with:
       stack: network
       action: apply
+
+  ecs:
+    needs: network
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: ecs
+      action: apply

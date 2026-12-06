@@ -18,6 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # ecs is left out: its plan reads the network from Parameter Store, which
+        # does not exist while the sandbox is destroyed. Plan it from the stack workflow.
         stack: [network]
     uses: ./.github/workflows/_stack.yml
     with:
