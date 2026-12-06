@@ -1,0 +1,52 @@
+# Put a small test web page into the image repository and start it on ECS.
+# This checks the whole path (image store -> ECS -> Fargate) before the real
+# employee-service build exists. Run it again with count 0 to stop the copy
+# (so nothing bills) without destroying anything.
+name: test image
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "How many copies to run (1 to start, 0 to stop)"
+        type: choice
+        options: ["1", "0"]
+        default: "1"
+        required: true
+
+env:
+  AWS_REGION: ap-south-1
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment: sandbox
+    env:
+      COUNT: ${{ inputs.count }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/aws-infra-apply
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Put the test image in the image repository
+        if: inputs.count != '0'
+        run: |
+          registry="${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          # A tiny web page that listens on port 8080, like a Spring Boot service.
+          docker pull nginxinc/nginx-unprivileged:stable-alpine
+          docker tag nginxinc/nginx-unprivileged:stable-alpine "$registry/employee-service:latest"
+          docker push "$registry/employee-service:latest"
+
+      - name: Set the number of copies and wait until it settles
+        run: |
+          aws ecs update-service --cluster sandbox --service employee-service \
+            --desired-count "$COUNT" --force-new-deployment >/dev/null
+          aws ecs wait services-stable --cluster sandbox --services employee-service
+          aws ecs describe-services --cluster sandbox --services employee-service \
+            --query 'services[0].{wanted:desiredCount,running:runningCount,status:status}' --output table

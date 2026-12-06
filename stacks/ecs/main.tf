@@ -151,6 +151,12 @@ resource "aws_ecs_service" "employee_service" {
   service_registries {
     registry_arn = aws_service_discovery_service.employee_service.arn
   }
+
+  # The count is changed by the "run test image" workflow (and later by deploys),
+  # so Terraform must not set it back to 0 on the next apply.
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
 }
 
 # --- Registry for tak: where everything is ---------------------------------------
