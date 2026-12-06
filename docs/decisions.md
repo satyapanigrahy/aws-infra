@@ -8,11 +8,16 @@ break the network's state, and each piece can be destroyed alone. The cost is mo
 folders and more approvals; creating everything is one workflow.
 
 **A small foundation that survives a destroy.** State bucket, sign-in roles, image
-repositories and budget alerts cost pennies and are needed to run the workflows at all.
-Putting image repositories here means images are still there when you bring the
+repository and budget alerts cost pennies and are needed to run the workflows at all.
+Putting the image repository here means images are still there when you bring the
 stacks back.
 
-**No access keys in GitHub.** Workflows sign in with short-lived OIDC tokens. A
+**The foundation is a CloudFormation template, not Terraform.** GitHub Actions cannot
+start from nothing: AWS must trust it first, and something has to create that trust once.
+CloudFormation is already inside AWS, so it needs no terminal and no installed tools.
+It is used for this one step only; everything else is Terraform run by GitHub Actions.
+
+**No access keys in GitHub.** One repository variable, the account number, is all GitHub holds (it is not a secret). Role names and the state bucket name are derived from it. Workflows sign in with short-lived OIDC tokens. A
 read-only plan role works from pull requests and branches. The apply role works only
 for jobs in the `sandbox` environment, which needs your approval and only runs from `main`.
 

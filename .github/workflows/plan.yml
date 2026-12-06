@@ -14,7 +14,7 @@ permissions:
 jobs:
   plan:
     # Skipped until the one-time setup in docs/SETUP.md has set this variable.
-    if: vars.AWS_PLAN_ROLE_ARN != ''
+    if: vars.AWS_ACCOUNT_ID != ''
     strategy:
       fail-fast: false
       matrix:

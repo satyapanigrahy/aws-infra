@@ -12,6 +12,9 @@ on:
         type: string
         required: true
 
+env:
+  AWS_REGION: ap-south-1
+
 permissions:
   id-token: write
   contents: read
@@ -39,8 +42,8 @@ jobs:
     steps:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/aws-infra-plan
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Nothing from the stacks should still exist
         run: |

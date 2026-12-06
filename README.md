@@ -11,7 +11,7 @@ and connects services such as employee-service to it.
 
 | Folder | What it is | Cost while it exists |
 |---|---|---|
-| `bootstrap/` | The **foundation**, created once by hand: the Terraform state bucket, the GitHub sign-in roles, image repositories and budget alerts. It stays when you destroy everything. | pennies a month |
+| `foundation/` | The **foundation**, created once by hand with a CloudFormation template (a few clicks in the AWS console): the Terraform state bucket, the GitHub sign-in roles, an image repository and budget alerts. It stays when you destroy everything. | pennies a month |
 | `stacks/network/` | VPC with a public and a private subnet in each of 2 availability zones. Optional NAT gateway. | $0 (NAT off), about $32 a month more with NAT on |
 | `stacks/...` | More stacks come one at a time: ECS on Fargate for employee-service, a Postgres database, then API Gateway. | each stack lists its own |
 
@@ -31,7 +31,7 @@ The approved plan is exactly what is applied: the apply step uses the saved plan
 
 ## First-time setup
 
-See [docs/SETUP.md](docs/SETUP.md). It takes about 15 minutes and is needed once.
+See [docs/SETUP.md](docs/SETUP.md). It takes about 10 minutes, with no terminal, and is needed once.
 
 ## Finding what is here (for tak)
 
