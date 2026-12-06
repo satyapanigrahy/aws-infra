@@ -112,8 +112,16 @@ Resources:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
               StringLike:
                 token.actions.githubusercontent.com:sub:
+                  # GitHub now puts the numeric owner and repository ids into the
+                  # identity ("owner@id/repo@id"), so both spellings are allowed.
                   - !Sub repo:${GitHubRepo}:pull_request
                   - !Sub repo:${GitHubRepo}:ref:refs/heads/*
+                  - !Sub
+                    - repo:${Owner}@*/${Name}@*:pull_request
+                    - { Owner: !Select [0, !Split ["/", !Ref GitHubRepo]], Name: !Select [1, !Split ["/", !Ref GitHubRepo]] }
+                  - !Sub
+                    - repo:${Owner}@*/${Name}@*:ref:refs/heads/*
+                    - { Owner: !Select [0, !Split ["/", !Ref GitHubRepo]], Name: !Select [1, !Split ["/", !Ref GitHubRepo]] }
       Policies:
         - PolicyName: state-bucket
           PolicyDocument:
@@ -149,7 +157,12 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:environment:${ApplyEnvironment}
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubRepo}:environment:${ApplyEnvironment}
+                  - !Sub
+                    - repo:${Owner}@*/${Name}@*:environment:${Env}
+                    - { Owner: !Select [0, !Split ["/", !Ref GitHubRepo]], Name: !Select [1, !Split ["/", !Ref GitHubRepo]], Env: !Ref ApplyEnvironment }
       Tags:
         - { Key: project, Value: aws-infra }
         - { Key: layer, Value: foundation }
