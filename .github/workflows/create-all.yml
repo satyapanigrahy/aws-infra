@@ -1,0 +1,18 @@
+# Bring the whole sandbox up, stack by stack, in dependency order.
+# Each stack shows its plan and waits for your approval of the "sandbox" environment.
+# Later stacks are added here with `needs:` on the ones they depend on.
+name: create all
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  network:
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: network
+      action: apply
