@@ -30,6 +30,13 @@ jobs:
         run: |
           [ "$CONFIRM" = "destroy-all" ] || { echo "Type destroy-all to confirm."; exit 1; }
 
+  database:
+    needs: guard
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: database
+      action: destroy
+
   ecs:
     needs: guard
     uses: ./.github/workflows/_stack.yml
@@ -38,7 +45,7 @@ jobs:
       action: destroy
 
   network:
-    needs: ecs
+    needs: [ecs, database]
     uses: ./.github/workflows/_stack.yml
     with:
       stack: network
@@ -97,6 +104,11 @@ jobs:
               *:ecs:*:task-definition/*)
                                     # Deregistered task definitions stay listed for ever (INACTIVE, free).
                                     [ "$(aws ecs describe-task-definition --task-definition "$arn" --query 'taskDefinition.status' --output text 2>/dev/null)" = "ACTIVE" ] ;;
+              *:rds:*:db:*)         aws rds describe-db-instances --db-instance-identifier "$id" >/dev/null 2>&1 ;;
+              *:rds:*:subgrp:*)     aws rds describe-db-subnet-groups --db-subnet-group-name "$id" >/dev/null 2>&1 ;;
+              *:secretsmanager:*:secret:*)
+                                    # A secret scheduled for deletion has a DeletedDate and is gone for our purposes.
+                                    [ "$(aws secretsmanager describe-secret --secret-id "$arn" --query 'DeletedDate' --output text 2>/dev/null || echo gone)" = "None" ] ;;
               *)                    return 0 ;;
             esac
           }
