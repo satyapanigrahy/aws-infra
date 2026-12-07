@@ -30,3 +30,10 @@ jobs:
     with:
       stack: database
       action: apply
+
+  apigateway:
+    needs: ecs
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: apigateway
+      action: apply

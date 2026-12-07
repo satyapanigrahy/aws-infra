@@ -96,8 +96,13 @@ resource "aws_service_discovery_service" "employee_service" {
 
   dns_config {
     namespace_id = aws_service_discovery_private_dns_namespace.this.id
+    # A: other services look the name up. SRV: carries the port, which API Gateway needs.
     dns_records {
       type = "A"
+      ttl  = 10
+    }
+    dns_records {
+      type = "SRV"
       ttl  = 10
     }
     routing_policy = "MULTIVALUE"
@@ -149,7 +154,9 @@ resource "aws_ecs_service" "employee_service" {
   }
 
   service_registries {
-    registry_arn = aws_service_discovery_service.employee_service.arn
+    registry_arn   = aws_service_discovery_service.employee_service.arn
+    container_name = "employee-service"
+    container_port = var.container_port
   }
 
   # The count is changed by the "run test image" workflow (and later by deploys),

@@ -30,6 +30,13 @@ jobs:
         run: |
           [ "$CONFIRM" = "destroy-all" ] || { echo "Type destroy-all to confirm."; exit 1; }
 
+  apigateway:
+    needs: guard
+    uses: ./.github/workflows/_stack.yml
+    with:
+      stack: apigateway
+      action: destroy
+
   database:
     needs: guard
     uses: ./.github/workflows/_stack.yml
@@ -38,7 +45,7 @@ jobs:
       action: destroy
 
   ecs:
-    needs: guard
+    needs: apigateway
     uses: ./.github/workflows/_stack.yml
     with:
       stack: ecs
@@ -109,6 +116,11 @@ jobs:
               *:secretsmanager:*:secret:*)
                                     # A secret scheduled for deletion has a DeletedDate and is gone for our purposes.
                                     [ "$(aws secretsmanager describe-secret --secret-id "$arn" --query 'DeletedDate' --output text 2>/dev/null || echo gone)" = "None" ] ;;
+              *:apigateway:*:/apis/*/stages/*|*:apigateway:*:/apis/*)
+                                    local a=${arn#*/apis/}; a=${a%%/*}
+                                    aws apigatewayv2 get-api --api-id "$a" >/dev/null 2>&1 ;;
+              *:apigateway:*:/vpclinks/*)
+                                    aws apigatewayv2 get-vpc-link --vpc-link-id "$id" >/dev/null 2>&1 ;;
               *)                    return 0 ;;
             esac
           }
