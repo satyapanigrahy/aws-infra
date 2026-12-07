@@ -7,7 +7,7 @@ on:
       stack:
         description: Which stack
         type: choice
-        options: [network, ecs, database]
+        options: [network, ecs, database, apigateway]
         required: true
       action:
         description: What to do

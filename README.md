@@ -15,7 +15,7 @@ and connects services such as employee-service to it.
 | `stacks/network/` | VPC with a public and a private subnet in each of 2 availability zones. Optional NAT gateway. | $0 (NAT off), about $32 a month more with NAT on |
 | `stacks/ecs/` | ECS cluster on Fargate running `employee-service` (smallest size, in a public subnet, found by name through Cloud Map, no load balancer). Starts with 0 copies until an image is pushed to the image repository. | $0 at 0 copies, about $9 a month at 1 copy |
 | `stacks/database/` | Postgres (RDS, smallest size) in the private subnets, admin password kept by AWS in Secrets Manager. Nothing may connect to it yet: connecting a service is a separate, deliberate step. | about $12 a month while it exists |
-| `stacks/...` | One more stack comes next: API Gateway. | to be added |
+| `stacks/apigateway/` | The front door: an HTTP API in front of employee-service through a private link and Cloud Map. **No login yet** (request limit of 5 a second); add a JWT check before real data. | $0 idle, about $1 per million requests |
 
 Each stack has its own Terraform state and its own run, so you can build or remove
 one piece without touching the others.
