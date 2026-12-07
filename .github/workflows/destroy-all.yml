@@ -90,6 +90,13 @@ jobs:
               *:vpc/*)              aws ec2 describe-vpcs --vpc-ids "$id" >/dev/null 2>&1 ;;
               *:internet-gateway/*) aws ec2 describe-internet-gateways --internet-gateway-ids "$id" >/dev/null 2>&1 ;;
               *:route-table/*)      aws ec2 describe-route-tables --route-table-ids "$id" >/dev/null 2>&1 ;;
+              *:ecs:*:service/*)    # service/<cluster>/<name>
+                                    local c=${arn#*:service/}; c=${c%%/*}
+                                    [ -n "$(aws ecs describe-services --cluster "$c" --services "$id" --query 'services[?status!=`INACTIVE`].serviceName' --output text 2>/dev/null)" ] ;;
+              *:ecs:*:cluster/*)    [ -n "$(aws ecs describe-clusters --clusters "$id" --query 'clusters[?status!=`INACTIVE`].clusterName' --output text 2>/dev/null)" ] ;;
+              *:ecs:*:task-definition/*)
+                                    # Deregistered task definitions stay listed for ever (INACTIVE, free).
+                                    [ "$(aws ecs describe-task-definition --task-definition "$arn" --query 'taskDefinition.status' --output text 2>/dev/null)" = "ACTIVE" ] ;;
               *)                    return 0 ;;
             esac
           }
