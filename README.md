@@ -42,4 +42,5 @@ for example `/sandbox/network/vpc_id`. tak reads these to discover the sandbox.
 
 ## Design notes
 
+The whole picture, with diagrams, costs and what is missing, is in [docs/architecture.md](docs/architecture.md).
 See [docs/decisions.md](docs/decisions.md) for why the sandbox is built this way.
